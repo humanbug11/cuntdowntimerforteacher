@@ -53,57 +53,65 @@
         }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col items-center justify-center relative select-none">
+<body class="h-screen w-screen flex flex-col items-center justify-center relative select-none bg-slate-900">
 
     <!-- 全画面背景アラート用 -->
     <div id="bg-alert" class="absolute inset-0 pointer-events-none transition-colors duration-500 z-0"></div>
 
+    <!-- フルスクリーン切り替えボタン (右上) -->
+    <button id="btn-fullscreen" class="absolute top-4 right-4 z-50 text-slate-500 hover:text-white transition-colors p-2 text-2xl" title="全画面表示切り替え">
+        <i class="fa-solid fa-expand"></i>
+    </button>
+
     <!-- メインコンテンツ -->
-    <div class="z-10 flex flex-col items-center w-full max-w-4xl px-4">
+    <!-- h-full w-full で画面いっぱいに広げつつ、flex-col で縦並び。justify-center で中央寄せ -->
+    <div class="z-10 flex flex-col items-center justify-center w-full h-full p-4 gap-4 md:gap-8">
         
         <!-- タイマー表示部 -->
-        <div class="relative mb-8">
-            <!-- 円形プログレスバー -->
-            <svg class="w-[300px] h-[300px] md:w-[500px] md:h-[500px]" viewBox="0 0 120 120">
+        <!-- サイズを vmin (ビューポートの短い辺に対する割合) で指定し、画面からはみ出さないようにする -->
+        <div class="relative flex items-center justify-center">
+            <!-- 円形プログレスバー: 画面の短辺の60%〜最大500px -->
+            <svg class="w-[60vmin] h-[60vmin] max-w-[500px] max-h-[500px]" viewBox="0 0 120 120">
                 <circle class="text-slate-800" stroke-width="4" stroke="currentColor" fill="transparent" r="54" cx="60" cy="60" />
                 <circle id="progress-ring" class="progress-ring__circle text-cyan-400" stroke-width="4" stroke="currentColor" fill="transparent" r="54" cx="60" cy="60" stroke-linecap="round" />
             </svg>
 
-            <!-- 時間文字 -->
+            <!-- 時間文字: フォントサイズも vmin で調整 -->
             <div class="absolute inset-0 flex items-center justify-center">
-                <div id="timer-display" class="text-7xl md:text-9xl font-bold tracking-tighter cursor-pointer" title="クリックして時間を編集">
+                <div id="timer-display" class="text-[18vmin] md:text-9xl font-bold tracking-tighter cursor-pointer leading-none" title="クリックして時間を編集" style="font-size: clamp(3rem, 16vmin, 8rem);">
                     05:00
                 </div>
             </div>
         </div>
 
         <!-- コントロールパネル -->
-        <div class="flex flex-col items-center gap-6 w-full">
+        <!-- 画面が小さい時は縮小表示 (scale) させてもよいが、今回はシンプルに wrap とサイズ調整で対応 -->
+        <div class="flex flex-col items-center gap-4 w-full max-w-4xl">
             
             <!-- 再生・停止・リセット -->
             <div class="flex gap-4">
-                <button id="btn-toggle" class="btn-hover btn-active bg-cyan-600 hover:bg-cyan-500 text-white w-24 h-16 rounded-xl text-3xl shadow-lg flex items-center justify-center transition-all">
+                <button id="btn-toggle" class="btn-hover btn-active bg-cyan-600 hover:bg-cyan-500 text-white w-20 h-14 md:w-24 md:h-16 rounded-xl text-2xl md:text-3xl shadow-lg flex items-center justify-center transition-all">
                     <i class="fa-solid fa-play"></i>
                 </button>
-                <button id="btn-reset" class="btn-hover btn-active bg-slate-700 hover:bg-slate-600 text-white w-24 h-16 rounded-xl text-3xl shadow-lg flex items-center justify-center transition-all">
+                <button id="btn-reset" class="btn-hover btn-active bg-slate-700 hover:bg-slate-600 text-white w-20 h-14 md:w-24 md:h-16 rounded-xl text-2xl md:text-3xl shadow-lg flex items-center justify-center transition-all">
                     <i class="fa-solid fa-rotate-left"></i>
                 </button>
             </div>
 
             <!-- 時間設定入力（通常時は隠す、設定モード時表示） -->
-            <div id="settings-panel" class="hidden flex-col items-center bg-slate-800 p-6 rounded-2xl shadow-2xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 border border-slate-600 z-50">
+            <div id="settings-panel" class="hidden flex-col items-center bg-slate-800 p-6 rounded-2xl shadow-2xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 border border-slate-600 z-50 w-[90%] max-w-md">
                 <h3 class="text-slate-400 mb-4 text-lg">時間設定</h3>
-                <div class="flex items-center gap-4 text-4xl mb-6">
+                <div class="flex items-center justify-center gap-2 md:gap-4 text-4xl mb-6">
                     <div class="flex flex-col items-center">
-                        <button onclick="adjustTime('min', 1)" class="text-slate-400 hover:text-white mb-2"><i class="fa-solid fa-chevron-up"></i></button>
+                        <button onclick="adjustTime('min', 1)" class="text-slate-400 hover:text-white mb-1"><i class="fa-solid fa-chevron-up"></i></button>
                         <input type="number" id="input-min" value="5" min="0" max="99" class="w-20 bg-slate-900 text-center rounded-lg border border-slate-700 focus:border-cyan-500 focus:outline-none py-2">
-                        <button onclick="adjustTime('min', -1)" class="text-slate-400 hover:text-white mt-2"><i class="fa-solid fa-chevron-down"></i></button>
+                        <button onclick="adjustTime('min', -1)" class="text-slate-400 hover:text-white mt-1"><i class="fa-solid fa-chevron-down"></i></button>
                     </div>
                     <span>:</span>
                     <div class="flex flex-col items-center">
-                        <button onclick="adjustTime('sec', 10)" class="text-slate-400 hover:text-white mb-2"><i class="fa-solid fa-chevron-up"></i></button>
+                        <button onclick="adjustTime('sec', 10)" class="text-slate-400 hover:text-white mb-1"><i class="fa-solid fa-chevron-up"></i></button>
                         <input type="number" id="input-sec" value="00" min="0" max="59" class="w-20 bg-slate-900 text-center rounded-lg border border-slate-700 focus:border-cyan-500 focus:outline-none py-2">
-                        <button onclick="adjustTime('sec', -10)" class="text-slate-400 hover:text-white mt-2"><i class="fa-solid fa-chevron-down"></i></button>
+                        <button onclick="adjustTime('sec', -10)" class="text-slate-400 hover:text-white mt-1"><i class="fa-solid fa-chevron-down"></i></button>
                     </div>
                 </div>
                 <div class="flex gap-3 w-full">
@@ -112,19 +120,19 @@
             </div>
 
             <!-- クイックプリセット -->
-            <div class="flex flex-wrap justify-center gap-3">
-                <button onclick="setPreset(1)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+1分</button>
-                <button onclick="setPreset(3)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+3分</button>
-                <button onclick="setPreset(5)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+5分</button>
-                <button onclick="setPreset(10)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+10分</button>
-                <button onclick="toggleEditMode()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">
-                    <i class="fa-solid fa-pen"></i> 編集
+            <div class="flex flex-wrap justify-center gap-2 md:gap-3 px-2">
+                <button onclick="setPreset(1)" class="px-3 py-2 text-sm md:text-base md:px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+1分</button>
+                <button onclick="setPreset(3)" class="px-3 py-2 text-sm md:text-base md:px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+3分</button>
+                <button onclick="setPreset(5)" class="px-3 py-2 text-sm md:text-base md:px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+5分</button>
+                <button onclick="setPreset(10)" class="px-3 py-2 text-sm md:text-base md:px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+10分</button>
+                <button onclick="toggleEditMode()" class="px-3 py-2 text-sm md:text-base md:px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">
+                    <i class="fa-solid fa-pen"></i> <span class="hidden md:inline">編集</span>
                 </button>
             </div>
             
-            <div class="text-slate-500 text-sm mt-4">
-                <span class="mr-4"><i class="fa-solid fa-keyboard"></i> SPACE: スタート/ストップ</span>
-                <span><i class="fa-solid fa-rotate-left"></i> ESC: リセット</span>
+            <div class="text-slate-500 text-xs md:text-sm mt-2 md:mt-4 text-center">
+                <span class="block md:inline mr-0 md:mr-4"><i class="fa-solid fa-keyboard"></i> SPACE: スタート/ストップ</span>
+                <span class="block md:inline"><i class="fa-solid fa-rotate-left"></i> ESC: リセット</span>
             </div>
         </div>
     </div>
@@ -150,6 +158,7 @@
         const inputMin = document.getElementById('input-min');
         const inputSec = document.getElementById('input-sec');
         const btnCloseSettings = document.getElementById('btn-close-settings');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
 
         // 円周の計算 (r=54)
         const radius = 54;
@@ -287,6 +296,21 @@
             }
         };
 
+        // --- フルスクリーン切り替えロジック ---
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable fullscreen: ${err.message}`);
+                });
+                btnFullscreen.innerHTML = '<i class="fa-solid fa-compress"></i>';
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                    btnFullscreen.innerHTML = '<i class="fa-solid fa-expand"></i>';
+                }
+            }
+        }
+
         // --- サウンド生成 (Oscillator) ---
         function playAlarm() {
             if (!audioCtx) return;
@@ -328,6 +352,17 @@
 
         timerDisplay.addEventListener('click', toggleEditMode);
         btnCloseSettings.addEventListener('click', toggleEditMode);
+        
+        btnFullscreen.addEventListener('click', toggleFullscreen);
+
+        // フルスクリーン変化検知（ESCなどで解除された場合のアイコン戻し）
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                btnFullscreen.innerHTML = '<i class="fa-solid fa-expand"></i>';
+            } else {
+                btnFullscreen.innerHTML = '<i class="fa-solid fa-compress"></i>';
+            }
+        });
 
         // キーボードショートカット
         document.addEventListener('keydown', (e) => {
@@ -339,7 +374,14 @@
                 else startTimer();
             }
             if (e.code === 'Escape') {
-                resetTimer();
+                // フルスクリーンでない場合のみリセット（フルスクリーン解除のESCと被るため）
+                if(!document.fullscreenElement) {
+                    resetTimer();
+                }
+            }
+            // Fキーでフルスクリーン切り替え
+            if (e.code === 'KeyF') {
+                toggleFullscreen();
             }
         });
 
