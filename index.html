@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Timer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono (等幅で見やすい) -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc; /* Slate 50 */
+            overflow: hidden; /* スクロール防止 */
+        }
+
+        /* プログレスリングのアニメーション設定 */
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        /* 点滅アニメーション（時間切れ時） */
+        @keyframes flash {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.2; }
+        }
+        .time-up-anim {
+            animation: flash 1s infinite;
+            color: #ef4444 !important; /* Red 500 */
+        }
+
+        /* UI要素のホバーエフェクト */
+        .btn-hover:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+        .btn-active:active {
+            transform: translateY(0);
+        }
+
+        /* 数字入力の矢印を消す */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative select-none">
+
+    <!-- 全画面背景アラート用 -->
+    <div id="bg-alert" class="absolute inset-0 pointer-events-none transition-colors duration-500 z-0"></div>
+
+    <!-- メインコンテンツ -->
+    <div class="z-10 flex flex-col items-center w-full max-w-4xl px-4">
+        
+        <!-- タイマー表示部 -->
+        <div class="relative mb-8">
+            <!-- 円形プログレスバー -->
+            <svg class="w-[300px] h-[300px] md:w-[500px] md:h-[500px]" viewBox="0 0 120 120">
+                <circle class="text-slate-800" stroke-width="4" stroke="currentColor" fill="transparent" r="54" cx="60" cy="60" />
+                <circle id="progress-ring" class="progress-ring__circle text-cyan-400" stroke-width="4" stroke="currentColor" fill="transparent" r="54" cx="60" cy="60" stroke-linecap="round" />
+            </svg>
+
+            <!-- 時間文字 -->
+            <div class="absolute inset-0 flex items-center justify-center">
+                <div id="timer-display" class="text-7xl md:text-9xl font-bold tracking-tighter cursor-pointer" title="クリックして時間を編集">
+                    05:00
+                </div>
+            </div>
+        </div>
+
+        <!-- コントロールパネル -->
+        <div class="flex flex-col items-center gap-6 w-full">
+            
+            <!-- 再生・停止・リセット -->
+            <div class="flex gap-4">
+                <button id="btn-toggle" class="btn-hover btn-active bg-cyan-600 hover:bg-cyan-500 text-white w-24 h-16 rounded-xl text-3xl shadow-lg flex items-center justify-center transition-all">
+                    <i class="fa-solid fa-play"></i>
+                </button>
+                <button id="btn-reset" class="btn-hover btn-active bg-slate-700 hover:bg-slate-600 text-white w-24 h-16 rounded-xl text-3xl shadow-lg flex items-center justify-center transition-all">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+
+            <!-- 時間設定入力（通常時は隠す、設定モード時表示） -->
+            <div id="settings-panel" class="hidden flex-col items-center bg-slate-800 p-6 rounded-2xl shadow-2xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 border border-slate-600 z-50">
+                <h3 class="text-slate-400 mb-4 text-lg">時間設定</h3>
+                <div class="flex items-center gap-4 text-4xl mb-6">
+                    <div class="flex flex-col items-center">
+                        <button onclick="adjustTime('min', 1)" class="text-slate-400 hover:text-white mb-2"><i class="fa-solid fa-chevron-up"></i></button>
+                        <input type="number" id="input-min" value="5" min="0" max="99" class="w-20 bg-slate-900 text-center rounded-lg border border-slate-700 focus:border-cyan-500 focus:outline-none py-2">
+                        <button onclick="adjustTime('min', -1)" class="text-slate-400 hover:text-white mt-2"><i class="fa-solid fa-chevron-down"></i></button>
+                    </div>
+                    <span>:</span>
+                    <div class="flex flex-col items-center">
+                        <button onclick="adjustTime('sec', 10)" class="text-slate-400 hover:text-white mb-2"><i class="fa-solid fa-chevron-up"></i></button>
+                        <input type="number" id="input-sec" value="00" min="0" max="59" class="w-20 bg-slate-900 text-center rounded-lg border border-slate-700 focus:border-cyan-500 focus:outline-none py-2">
+                        <button onclick="adjustTime('sec', -10)" class="text-slate-400 hover:text-white mt-2"><i class="fa-solid fa-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="flex gap-3 w-full">
+                    <button id="btn-close-settings" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-3 rounded-lg font-bold">決定</button>
+                </div>
+            </div>
+
+            <!-- クイックプリセット -->
+            <div class="flex flex-wrap justify-center gap-3">
+                <button onclick="setPreset(1)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+1分</button>
+                <button onclick="setPreset(3)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+3分</button>
+                <button onclick="setPreset(5)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+5分</button>
+                <button onclick="setPreset(10)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">+10分</button>
+                <button onclick="toggleEditMode()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-slate-300 font-bold transition-colors">
+                    <i class="fa-solid fa-pen"></i> 編集
+                </button>
+            </div>
+            
+            <div class="text-slate-500 text-sm mt-4">
+                <span class="mr-4"><i class="fa-solid fa-keyboard"></i> SPACE: スタート/ストップ</span>
+                <span><i class="fa-solid fa-rotate-left"></i> ESC: リセット</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 変数定義 ---
+        let totalTime = 300; // 初期設定（秒）
+        let timeLeft = 300;
+        let timerInterval = null;
+        let isRunning = false;
+        let isEditMode = false;
+        
+        // Audio Context (ビープ音用)
+        let audioCtx = null;
+
+        // DOM要素
+        const timerDisplay = document.getElementById('timer-display');
+        const progressRing = document.getElementById('progress-ring');
+        const btnToggle = document.getElementById('btn-toggle');
+        const btnReset = document.getElementById('btn-reset');
+        const bgAlert = document.getElementById('bg-alert');
+        const settingsPanel = document.getElementById('settings-panel');
+        const inputMin = document.getElementById('input-min');
+        const inputSec = document.getElementById('input-sec');
+        const btnCloseSettings = document.getElementById('btn-close-settings');
+
+        // 円周の計算 (r=54)
+        const radius = 54;
+        const circumference = radius * 2 * Math.PI;
+        progressRing.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressRing.style.strokeDashoffset = 0;
+
+        // --- タイマーロジック ---
+
+        function updateDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+            // プログレスリングの更新
+            const offset = circumference - (timeLeft / totalTime) * circumference;
+            progressRing.style.strokeDashoffset = offset;
+
+            // 色の変化ロジック
+            updateColors();
+            
+            // タイトルバーにも時間を表示
+            document.title = `${timerDisplay.textContent} - Classroom Timer`;
+        }
+
+        function updateColors() {
+            const percentage = timeLeft / totalTime;
+            const ringClass = progressRing.classList;
+            
+            // リセット
+            ringClass.remove('text-cyan-400', 'text-yellow-400', 'text-red-500');
+            bgAlert.classList.remove('bg-red-900/20');
+
+            if (timeLeft === 0) {
+                ringClass.add('text-red-500');
+                timerDisplay.classList.add('time-up-anim');
+            } else if (percentage <= 0.2) { // 残り20%以下
+                ringClass.add('text-red-500');
+            } else if (percentage <= 0.5) { // 残り50%以下
+                ringClass.add('text-yellow-400');
+            } else {
+                ringClass.add('text-cyan-400');
+            }
+        }
+
+        function startTimer() {
+            if (timeLeft <= 0) return;
+            
+            // AudioContextの初期化（ユーザー操作が必要なためここで）
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            isRunning = true;
+            btnToggle.innerHTML = '<i class="fa-solid fa-pause"></i>';
+            btnToggle.classList.replace('bg-cyan-600', 'bg-yellow-600');
+            btnToggle.classList.replace('hover:bg-cyan-500', 'hover:bg-yellow-500');
+
+            timerInterval = setInterval(() => {
+                if (timeLeft > 0) {
+                    timeLeft--;
+                    updateDisplay();
+                } else {
+                    timeUp();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            btnToggle.innerHTML = '<i class="fa-solid fa-play"></i>';
+            btnToggle.classList.replace('bg-yellow-600', 'bg-cyan-600');
+            btnToggle.classList.replace('hover:bg-yellow-500', 'hover:bg-cyan-500');
+        }
+
+        function resetTimer() {
+            stopTimer();
+            timeLeft = totalTime;
+            timerDisplay.classList.remove('time-up-anim');
+            bgAlert.classList.remove('bg-red-500/20');
+            updateDisplay();
+        }
+
+        function timeUp() {
+            stopTimer();
+            updateDisplay();
+            playAlarm();
+        }
+
+        // --- 設定・プリセットロジック ---
+
+        function setPreset(minutes) {
+            // 現在の時間に加算するのではなく、セットする
+            // もし動作中なら停止
+            stopTimer();
+            totalTime = minutes * 60;
+            timeLeft = totalTime;
+            updateDisplay();
+        }
+
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            if (isEditMode) {
+                stopTimer();
+                // 現在の値を入力欄にセット
+                inputMin.value = Math.floor(timeLeft / 60);
+                inputSec.value = timeLeft % 60;
+                settingsPanel.classList.remove('hidden');
+                settingsPanel.classList.add('flex');
+            } else {
+                settingsPanel.classList.add('hidden');
+                settingsPanel.classList.remove('flex');
+                
+                // 入力値から時間を設定
+                let m = parseInt(inputMin.value) || 0;
+                let s = parseInt(inputSec.value) || 0;
+                totalTime = m * 60 + s;
+                if(totalTime === 0) totalTime = 10; // 0秒回避
+                timeLeft = totalTime;
+                updateDisplay();
+            }
+        }
+        
+        // 設定パネルの＋－ボタン用
+        window.adjustTime = function(type, amount) {
+            if(type === 'min') {
+                let v = parseInt(inputMin.value) + amount;
+                if(v < 0) v = 0;
+                if(v > 99) v = 99;
+                inputMin.value = v;
+            } else {
+                let v = parseInt(inputSec.value) + amount;
+                if(v < 0) v = 50; // ループさせるか0で止めるか。ここは便利に
+                if(v >= 60) v = 0;
+                inputSec.value = String(v).padStart(2, '0');
+            }
+        };
+
+        // --- サウンド生成 (Oscillator) ---
+        function playAlarm() {
+            if (!audioCtx) return;
+
+            // アラームパターン: ピッ、ピッ、ピッ、ピーーーン
+            const now = audioCtx.currentTime;
+            
+            const createOsc = (start, duration, freq, type = 'sine') => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(start);
+                osc.stop(start + duration);
+                
+                // フェードアウト
+                gain.gain.setValueAtTime(0.5, start);
+                gain.gain.exponentialRampToValueAtTime(0.01, start + duration);
+            };
+
+            // 3回短く
+            for(let i=0; i<3; i++) {
+                createOsc(now + i*0.8, 0.1, 880, 'square'); 
+            }
+            // 最後長く
+            createOsc(now + 2.4, 1.0, 1760, 'sine');
+        }
+
+        // --- イベントリスナー ---
+
+        btnToggle.addEventListener('click', () => {
+            if (isRunning) stopTimer();
+            else startTimer();
+        });
+
+        btnReset.addEventListener('click', resetTimer);
+
+        timerDisplay.addEventListener('click', toggleEditMode);
+        btnCloseSettings.addEventListener('click', toggleEditMode);
+
+        // キーボードショートカット
+        document.addEventListener('keydown', (e) => {
+            if(isEditMode) return; // 編集モード中は無効
+            
+            if (e.code === 'Space') {
+                e.preventDefault(); // スクロール防止
+                if (isRunning) stopTimer();
+                else startTimer();
+            }
+            if (e.code === 'Escape') {
+                resetTimer();
+            }
+        });
+
+        // 初期化
+        updateDisplay();
+
+    </script>
+</body>
+</html>
